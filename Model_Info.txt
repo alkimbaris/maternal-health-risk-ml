@@ -1,0 +1,69 @@
+STUDENT
+Name: Alkim Baris
+Student ID: 9A220065
+
+PAPER AND DATASET
+Paper Title: Machine Learning in Predicting Maternal Health Risks: A Comparative Analysis of Some Algorithms
+Paper Publication & Venue: Proc. of the International Conference on Computing and Advances in Information Technology (ICCAIT 2023), 21-23 November 2023, Ahmadu Bello University, Zaria, Nigeria (Authors: Andra Umoru, Iliyas Ibrahim Iliyas, Maryam Daniel Mshelbila, Patience Iliya Bwanu)
+Paper DOI: Not assigned in the ICCAIT 2023 conference proceedings (official conference paper PDF approved by course instructor)
+Dataset Name: UCI Machine Learning Repository - Maternal Health Risk Dataset (https://archive.ics.uci.edu/dataset/863/maternal+health+risk)
+Number of Eligible Records: 1012 (2 records with physiologically impossible HeartRate=7 removed from original 1,014)
+Number of Model Input Features: 6
+
+PREDICTION TASK
+Task Type: Multiclass Classification (3 classes)
+Target Variable: RiskLevel
+Target Classes and Meanings: 0 = low risk, 1 = mid risk, 2 = high risk (maternal health risk stratification categories as defined in the UCI dataset and reference paper; this is a risk-screening decision support model, not a clinical diagnostic tool for specific diseases).
+Positive Class (if applicable): Not applicable (3-class problem; high risk [class 2] is the most clinically critical class).
+
+ALGORITHM
+Final Algorithm: Gradient Boosting Classifier (scikit-learn)
+Important Hyperparameters: n_estimators=150, learning_rate=0.1, max_depth=4, random_state=42
+Algorithm Selection Rationale: To prevent test-set leakage, all candidate models (the 3 reference paper baselines + Gradient Boosting) were evaluated strictly via 5-Fold Stratified Cross-Validation on the 70% training set only: Logistic Regression (Paper): 5-Fold Train CV Acc=0.6243 (+/- 0.0470), CV F1(W)=0.6150; SVM RBF (Paper): 5-Fold Train CV Acc=0.7090 (+/- 0.0402), CV F1(W)=0.7017; KNN k=5 (Paper): 5-Fold Train CV Acc=0.7938 (+/- 0.0286), CV F1(W)=0.7946; Gradient Boosting: 5-Fold Train CV Acc=0.8150 (+/- 0.0128), CV F1(W)=0.8154. The pipeline automatically selected Gradient Boosting as it achieved the highest 5-Fold Training CV Weighted F1-score (0.8154), and it supports native ONNX conversion without external scaling. The held-out 30% test set was used only once after model selection.
+
+MODEL INPUT SCHEMA
+Input Features in Exact Order: Age, SystolicBP, DiastolicBP, BS, BodyTemp, HeartRate
+Expected Input Data Types: float32 (all 6 features are numerical clinical measurements passed as float32)
+Input Tensor Names and Shapes (ONNX): Name='float_input', Shape=[None, 6], Type='tensor(float)'
+Categorical Values / Encodings: Input features are purely numerical. Target RiskLevel encoded as: low risk=0, mid risk=1, high risk=2.
+Numerical Discretization Boundaries: Not applied. Continuous clinical values are preserved directly.
+
+PREPROCESSING
+Missing Value Handling: Not applied (0 missing values observed across all columns).
+Categorical Encoding: Not applied to input features (target label encoded 0/1/2 during training).
+Scaling / Normalization: Not applied (tree-based Gradient Boosting is scale-invariant).
+Discretization: Not applied.
+Feature Selection: Not applied (all 6 clinical predictor variables retained).
+Other Transformations: Explicitly removed 2 records with HeartRate == 7 bpm (rows 499 and 908 in original UCI file), as a resting heart rate of 7 bpm is physiologically impossible for a living patient and represents a clear sensor/data-entry error.
+Preprocessing Included in Saved Model: No (raw float32 clinical features in exact order are consumed directly without external scaling).
+Additional Inference-Time Processing Required: Ensure input array matches exact column order [Age, SystolicBP, DiastolicBP, BS, BodyTemp, HeartRate] as float32; map integer output 0/1/2 back to low risk / mid risk / high risk.
+
+CLASS IMBALANCE
+Original Class Distribution: low risk: 404 (39.92%), mid risk: 336 (33.20%), high risk: 272 (26.88%) [after removing 2 invalid HeartRate=7 records]
+Method Used: Not applied (no synthetic oversampling/SMOTE used).
+Reason: Class proportions are moderately balanced (~40% / 33% / 27%). Synthetic oversampling was avoided to prevent artificial records on a small clinical dataset with repeated profiles; clinical safety was prioritized via High-Risk Recall monitoring.
+
+MODEL EVALUATION
+Evaluation Split / Method: 1) Standard 70/30 Stratified Train-Test Split (708 train / 304 test, random_state=42) with 5-Fold Stratified CV on training set; 2) Complete 5-Fold StratifiedGroupKFold CV (grouped by unique feature combinations, zero overlap in all 5 folds)
+Training Accuracy: 0.9294 (92.94%)
+Test Accuracy: 0.7993 (79.93%) [Standard 70/30 Split]
+Test Precision: 0.7994 (Weighted) / 0.8077 (Macro)
+Test Recall: 0.7993 (Weighted) / 0.8057 (Macro)
+Test F1-Score: 0.7993 (Weighted) / 0.8066 (Macro)
+Test ROC-AUC (if applicable): 0.9188 (Weighted OvR) / 0.9225 (Macro OvR)
+Other Relevant Metrics: 5-Fold Stratified CV Accuracy (Train) = 0.8150 (+/- 0.0128). High-Risk (Class 2) Standard Test Precision = 0.9136, Recall = 0.9024 (90.24%), F1 = 0.9080. Grouped 5-Fold CV Mean (0 overlap): Accuracy = 0.6430 (+/- 0.0468), F1(W) = 0.6179, ROC-AUC(W) = 0.8136, High-Risk Recall = 0.8050. Per-Fold Grouped Results: Fold 1 (train=826, test=186, 0 overlap): Acc=0.7258, F1(W)=0.7199, ROC-AUC(W)=0.8832, High-Risk Recall=0.8983 | Fold 2 (train=815, test=197, 0 overlap): Acc=0.6041, F1(W)=0.5858, ROC-AUC(W)=0.7412, High-Risk Recall=0.5510 | Fold 3 (train=809, test=203, 0 overlap): Acc=0.6502, F1(W)=0.6157, ROC-AUC(W)=0.7870, High-Risk Recall=0.8605 | Fold 4 (train=780, test=232, 0 overlap): Acc=0.6422, F1(W)=0.6346, ROC-AUC(W)=0.8050, High-Risk Recall=0.7879 | Fold 5 (train=818, test=194, 0 overlap): Acc=0.5928, F1(W)=0.5336, ROC-AUC(W)=0.8515, High-Risk Recall=0.9273
+Meaning of Reported Scores: Standard 70/30 metrics reflect single held-out evaluation prior to full-data retraining (All-data refit occurred after evaluation). Grouped 5-Fold CV metrics evaluate generalization across all 5 non-overlapping folds on strictly unseen feature combinations.
+
+FINAL MODEL
+Retrained on All Eligible Data: Yes (1012 records)
+Saved Model Format: ONNX (.onnx)
+Required Libraries / Versions: scikit-learn==1.6.0, skl2onnx==1.20.0, onnxruntime==1.32.0, numpy==2.2.1
+Export Status: Successful
+
+INFERENCE VERIFICATION
+Reload Test Completed: Yes
+Example Input Record: [25.0, 130.0, 80.0, 15.0, 98.0, 86.0] (Order: Age, SystolicBP, DiastolicBP, BS, BodyTemp, HeartRate)
+Actual Output Prediction: 2 (high risk)
+Probability Output (if available): [0.0002, 0.0116, 0.9882] for [low risk (0), mid risk (1), high risk (2)]
+Inference Test Status: Successful (ONNX predicted labels and probabilities match scikit-learn pipeline within 1e-5 tolerance)
+Known Limitations: Out of 1012 eligible records, there are 561 duplicate full rows (451 unique full rows, 415 unique input feature combinations, and 35 feature combinations appearing with more than one RiskLevel label). Preserving all eligible records for consistency with the reference paper results in 221/304 (72.7%) of test records sharing identical input features with training records under standard stratified splitting. Consequently, the standard 70/30 test accuracy (79.93%) is higher than the grouped 5-fold CV accuracy (64.30%) on strictly unseen patient profiles.
